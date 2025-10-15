@@ -189,3 +189,20 @@ export interface LyricLine {
 export type QualityLevel = 'standard' | 'high' | 'lossless';
 
 export type VisualizationMode = 'bars' | 'wave' | 'circle';
+
+// Mixtapes feature types
+export type MixtapeTheme = 'Discover New' | 'Morning Focus' | 'Energy Boost' | 'Deep Cuts';
+
+export interface Mixtape {
+  id: string;
+  name: string;
+  theme: MixtapeTheme;
+  description?: string;
+  tracks: Track[];
+  lastGenerated: Date;
+  stats?: {
+    trackCount: number;
+    knownRatio?: number; // 0..1
+    noveltyRatio?: number; // 0..1
+  };
+}

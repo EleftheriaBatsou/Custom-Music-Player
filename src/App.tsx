@@ -15,6 +15,8 @@ import { LastFmDashboard } from './components/lastfm/LastFmDashboard';
 import { LastFmCallback } from './components/lastfm/LastFmCallback';
 import { store } from './store';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { MixtapeList } from './components/mixtapes/MixtapeList';
+import { MixtapeDetail } from './components/mixtapes/MixtapeDetail';
 
 // Create query client for API caching
 const queryClient = new QueryClient({
@@ -49,6 +51,10 @@ const AppContent: React.FC = () => {
             <Route path="/lastfm" element={<LastFmDemo />} />
             <Route path="/lastfm-dashboard" element={<LastFmDashboard />} />
             <Route path="/lastfm/callback" element={<LastFmCallback />} />
+            
+            {/* Smart Mixtapes */}
+            <Route path="/mixtapes" element={<MixtapeList />} />
+            <Route path="/mixtapes/:id" element={<MixtapeDetail />} />
             
             {/* Premium Theme Showcase */}
             <Route path="/premium" element={<PremiumShowcase />} />
