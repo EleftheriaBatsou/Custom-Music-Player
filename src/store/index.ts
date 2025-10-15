@@ -5,6 +5,7 @@ import { queueSlice } from './slices/queueSlice';
 import { librarySlice } from './slices/librarySlice';
 import { searchSlice } from './slices/searchSlice';
 import { settingsSlice } from './slices/settingsSlice';
+import { mixtapesSlice } from './slices/mixtapesSlice';
 
 export const store = configureStore({
   reducer: {
@@ -13,6 +14,7 @@ export const store = configureStore({
     library: librarySlice.reducer,
     search: searchSlice.reducer,
     settings: settingsSlice.reducer,
+    mixtapes: mixtapesSlice.reducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
