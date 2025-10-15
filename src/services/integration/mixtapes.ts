@@ -52,11 +52,11 @@ function uniqBy<T>(items: T[], keyFn: (i: T) => string): T[] {
   return out;
 }
 
-async function getUserContext() {
-  const username = lastfmService.getCurrentUsername();
-  const recent = await lastfmService.getRecentTracks(username, 200);
-  const loved = await lastfmService.getLovedTracks(username, 200);
-  const topArtists = await lastfmService.getTopArtists(username, '3month', 25);
+async function getUserContext(username?: string) {
+  const user = username || lastfmService.getCurrentUsername();
+  const recent = await lastfmService.getRecentTracks(user, 200);
+  const loved = await lastfmService.getLovedTracks(user, 200);
+  const topArtists = await lastfmService.getTopArtists(user, '3month', 25);
 
   const recentKey = new Set(recent.map((t) => `${t.artist?.['#text'] ?? ''}|||${t.name}`));
   const lovedKey = new Set(loved.map((t) => `${t.artist?.['#text'] ?? ''}|||${t.name}`));
@@ -144,6 +144,112 @@ async function discoverNewMixtape(): Promise<Mixtape> {
     description: 'Fresh picks based on your taste and similar artists, sprinkled with trending tracks.',
     tracks: mixtapeTracks,
     lastGenerated: new Date(),
+    stats: {
+      trackCount: mixtapeTracks.length,
+      knownRatio,
+      noveltyRatio,
+    },
+  };
+}
+
+// Collaborative mixtape generation:
+// blends multiple users' top artists, recents, and loved tracks,
+// generating a balanced mix across participants.
+export async function discoverNewCollaborativeMixtape(usernames: string[]): Promise<Mixtape> {
+  const contexts = [];
+  for (const u of usernames) {
+    try {
+      const ctx = await getUserContext(u);
+      contexts.push({ username: u, ...ctx });
+    } catch {
+      // skip failing user
+    }
+  }
+
+  // Fallback to current user if none resolved
+  if (contexts.length === 0) {
+    const ctx = await getUserContext();
+    contexts.push({ username: lastfmService.getCurrentUsername() || 'me', ...ctx });
+  }
+
+  // Aggregate artists and track keys across users
+  const allTopArtists: LastFmArtist[] = [];
+  const allKnownArtists = new Set<string>();
+  const allRecentKeys = new Set<string>();
+  const allLovedKeys = new Set<string>();
+
+  for (const c of contexts) {
+    allTopArtists.push(...c.topArtists);
+    c.knownArtists.forEach((a: string) => allKnownArtists.add(a));
+    c.recentKey.forEach((k: string) => allRecentKeys.add(k));
+    c.lovedKey.forEach((k: string) => allLovedKeys.add(k));
+  }
+
+  // Expand via similar artists
+  const similarArtists: LastFmArtist[] = [];
+  for (const artist of uniqBy(allTopArtists, (a) => a.name).slice(0, 40)) {
+    try {
+      const sims = await lastfmService.getSimilarArtists(artist.name, 8);
+      similarArtists.push(...sims);
+    } catch {}
+  }
+
+  // Candidates not already known by the group
+  const candidateArtists = uniqBy(
+    similarArtists.filter((a) => !allKnownArtists.has(a.name)),
+    (a) => a.name,
+  );
+
+  // Pull candidate tracks by searching artist names
+  const candidateTracks: LastFmTrack[] = [];
+  for (const cand of candidateArtists.slice(0, 40)) {
+    try {
+      const found = await lastfmService.searchTracks(`${cand.name}`, 3);
+      candidateTracks.push(...found);
+    } catch {}
+  }
+
+  // Add chart tracks for diversity
+  let chartTracks: LastFmTrack[] = [];
+  try {
+    chartTracks = await lastfmService.getTopChartTracks(20);
+  } catch {}
+
+  const scored: { t: LastFmTrack; score: number }[] = [];
+  for (const t of candidateTracks.concat(chartTracks)) {
+    const key = `${t.artist?.['#text'] ?? ''}|||${t.name}`;
+    const isRecent = allRecentKeys.has(key);
+    const isLoved = allLovedKeys.has(key);
+
+    let score = 0.6; // base
+    score += isLoved ? 0.2 : 0;
+    score += isRecent ? 0.1 : 0;
+    if (chartTracks.includes(t)) score += 0.2;
+
+    scored.push({ t, score });
+  }
+
+  const sorted = scored.sort((a, b) => b.score - a.score).map((s) => s.t);
+  const unique = uniqBy(sorted, (t) => `${t.artist?.['#text'] ?? ''}|||${t.name}`);
+
+  const mixtapeTracks = unique.slice(0, 40).map(mapLastFmTrackToInternal);
+
+  const knownRatio =
+    mixtapeTracks.filter((tr) => {
+      const key = `${tr.artist}|||${tr.title}`;
+      return allRecentKeys.has(key) || allLovedKeys.has(key);
+    }).length / Math.max(1, mixtapeTracks.length);
+
+  const noveltyRatio = 1 - knownRatio;
+
+  return {
+    id: `mixtape_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    name: 'Discover Together',
+    theme: 'Discover New',
+    description: `A blended mix based on ${usernames.join(', ')}'s listening tastes.`,
+    tracks: mixtapeTracks,
+    lastGenerated: new Date(),
+    participants: usernames,
     stats: {
       trackCount: mixtapeTracks.length,
       knownRatio,
