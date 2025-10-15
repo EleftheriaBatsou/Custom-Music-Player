@@ -39,6 +39,20 @@ export const MixtapeList: React.FC = () => {
             Generate: {t}
           </button>
         ))}
+        <Link to="/mixtapes/collaborative">
+          <button
+            style={{
+              padding: '8px 12px',
+              borderRadius: 8,
+              border: '1px solid #1976d2',
+              background: '#1976d2',
+              color: '#fff',
+              cursor: 'pointer',
+            }}
+          >
+            Collaborative Mix
+          </button>
+        </Link>
       </div>
 
       {isLoading && <div>Generating mixtape...</div>}

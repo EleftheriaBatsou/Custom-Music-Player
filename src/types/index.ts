@@ -200,6 +200,7 @@ export interface Mixtape {
   description?: string;
   tracks: Track[];
   lastGenerated: Date;
+  participants?: string[]; // usernames participating in collaborative mixes
   stats?: {
     trackCount: number;
     knownRatio?: number; // 0..1

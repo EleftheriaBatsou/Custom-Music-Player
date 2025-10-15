@@ -1,7 +1,7 @@
 // Mixtapes state management
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
-import type { Mixtape, MixtapeTheme, Track, QueueItem } from '../../types';
-import { generateMixtape } from '../../services/integration/mixtapes';
+import type { Mixtape, MixtapeTheme } from '../../types';
+import { generateMixtape, discoverNewCollaborativeMixtape } from '../../services/integration/mixtapes';
 
 interface MixtapesState {
   mixtapes: Record<string, Mixtape>;
@@ -23,6 +23,18 @@ export const createMixtape = createAsyncThunk(
   'mixtapes/create',
   async (theme: MixtapeTheme) => {
     const mix = await generateMixtape(theme);
+    return mix;
+  }
+);
+
+export const createCollaborativeMixtape = createAsyncThunk(
+  'mixtapes/createCollaborative',
+  async (args: { usernames: string[]; theme?: MixtapeTheme }) => {
+    const mix = await discoverNewCollaborativeMixtape(args.usernames);
+    // adjust theme/name if provided
+    if (args.theme && args.theme !== 'Discover New') {
+      return { ...mix, name: args.theme, theme: args.theme };
+    }
     return mix;
   }
 );
@@ -65,6 +77,20 @@ export const mixtapesSlice = createSlice({
       .addCase(createMixtape.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.error.message || 'Failed to create mixtape';
+      })
+      .addCase(createCollaborativeMixtape.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(createCollaborativeMixtape.fulfilled, (state, action) => {
+        const mix = action.payload;
+        state.mixtapes[mix.id] = mix;
+        state.order.unshift(mix.id);
+        state.isLoading = false;
+      })
+      .addCase(createCollaborativeMixtape.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.error.message || 'Failed to create collaborative mixtape';
       })
       .addCase(refreshMixtape.pending, (state) => {
         state.isLoading = true;

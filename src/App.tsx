@@ -17,6 +17,7 @@ import { store } from './store';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { MixtapeList } from './components/mixtapes/MixtapeList';
 import { MixtapeDetail } from './components/mixtapes/MixtapeDetail';
+import { MixtapeCollaborative } from './components/mixtapes/MixtapeCollaborative';
 
 // Create query client for API caching
 const queryClient = new QueryClient({
@@ -54,6 +55,7 @@ const AppContent: React.FC = () => {
             
             {/* Smart Mixtapes */}
             <Route path="/mixtapes" element={<MixtapeList />} />
+            <Route path="/mixtapes/collaborative" element={<MixtapeCollaborative />} />
             <Route path="/mixtapes/:id" element={<MixtapeDetail />} />
             
             {/* Premium Theme Showcase */}
